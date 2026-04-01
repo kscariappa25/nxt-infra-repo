@@ -1,0 +1,30 @@
+version: 0.2
+
+env:
+  variables:
+    UBUNTU_VERSION: "7.0"
+    PROJECT_NAME: "ngem-ops-codebuild-ubuntu"
+phases:
+  install:
+    commands:
+      - mkdir -p ./image
+      - git clone https://github.com/aws/aws-codebuild-docker-images.git
+      - echo ${UBUNTU_VERSION}
+      - ls -la ./aws-codebuild-docker-images/ubuntu/standard/${UBUNTU_VERSION}
+  build:
+    on-failure: ABORT
+    commands:
+      - echo "Building Container Image..."
+      - CONTAINER_IMAGE_NAME=$PROJECT_NAME-$UBUNTU_VERSION
+      - docker build -t $CONTAINER_IMAGE_NAME ./aws-codebuild-docker-images/ubuntu/standard/${UBUNTU_VERSION}
+  post_build:
+    commands:
+      - echo "Logging in to Amazon ECR..."
+      - BUILD_PROJECT_ACCOUNT_ID=$(echo $CODEBUILD_BUILD_ARN | cut -f5 -d ':')
+      - ECR_REPOSITORY="aws/codebuild/ubuntu-$UBUNTU_VERSION-container-repo"
+      - ECR_REPOSITORY_URL=$BUILD_PROJECT_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
+      - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_REPOSITORY_URL
+      - echo "Tagging Docker image..."
+      - docker tag $CONTAINER_IMAGE_NAME $ECR_REPOSITORY_URL/$ECR_REPOSITORY
+      - echo "Pushing Docker image to Amazon ECR repo:$ECR_REPOSITORY.."
+      - docker push $ECR_REPOSITORY_URL/$ECR_REPOSITORY

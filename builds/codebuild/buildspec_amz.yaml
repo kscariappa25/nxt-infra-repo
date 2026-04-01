@@ -1,0 +1,25 @@
+version: 0.2
+
+env:
+  variables:
+    AMZ_LINUX2_VERSION: "5.0"
+    PROJECT_NAME: "ngem-ops-codebuild-amazon-linux2"
+phases:
+  build:
+    on-failure: ABORT
+    commands:
+      - echo "Logging in to Amazon ECR..."
+      - BUILD_PROJECT_ACCOUNT_ID=$(echo $CODEBUILD_BUILD_ARN | cut -f5 -d ':')
+      - docker build -t $PROJECT_NAME-$AMZ_LINUX2_VERSION ./builds/codebuild/
+      - ECR_REPOSITORY="aws/codebuild/amazon-linux2-$AMZ_LINUX2_VERSION-container-repo"
+      - ECR_REPOSITORY_URL=$BUILD_PROJECT_ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com
+      - aws ecr get-login-password --region $AWS_REGION | docker login --username AWS --password-stdin $ECR_REPOSITORY_URL
+      - echo "Tagging Docker image..."
+      - docker tag $PROJECT_NAME-$AMZ_LINUX2_VERSION $ECR_REPOSITORY_URL/$ECR_REPOSITORY
+      - echo "Pushing Docker image to Amazon ECR repo:$ECR_REPOSITORY.."
+      - docker push $ECR_REPOSITORY_URL/$ECR_REPOSITORY
+    finally:
+      - echo Build step completed.
+  post_build:
+    commands:
+      - echo Entered the post_build phase...

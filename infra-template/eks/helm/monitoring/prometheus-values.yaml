@@ -1,0 +1,42 @@
+alertmanager:
+  persistentVolume:
+    enabled: false
+
+server:
+  fullnameOverride: prometheus-server
+  persistentVolume:
+    enabled: false
+
+prometheus-node-exporter:
+  nodeSelector:
+    node-group-instance: "true"
+
+extraScrapeConfigs: |
+  - job_name: karpenter
+    kubernetes_sd_configs:
+    - role: endpoints
+      namespaces:
+        names:
+        - monitoring
+    relabel_configs:
+    - source_labels:
+      - __meta_kubernetes_endpoints_name
+      - __meta_kubernetes_endpoint_port_name
+      action: keep
+      regex: karpenter;http-metrics
+
+serviceAccounts:
+  serviceAccounts:
+    server:
+      name: "amp-iamproxy-ingest-service-account"
+      annotations:
+        eks.amazonaws.com/role-arn: "arn:aws:iam::273354665438:role/amp-iamproxy-ingest-role"
+  server:
+    remoteWrite:
+      - url: https://aps-workspaces.us-east-1.amazonaws.com/workspaces/ws-594cb894-b334-4d14-b9fc-7806b40e14c9/api/v1/remote_write
+        sigv4:
+          region: us-east-1
+        queue_config:
+          max_samples_per_send: 1000
+          max_shards: 200
+          capacity: 2500

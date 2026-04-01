@@ -1,0 +1,56 @@
+version: 0.2
+
+env:
+  variables:
+    EKS_ACCESS_ROLE_NAME: "ngem-ops-service-access"
+    CLUSTER_SEARCH_STRING: "develop"
+    FARGATE_ROLE_NAME: "ngem-ops-develop-cluster-fargate-pods-execution-role"
+
+phases:
+  install:
+    commands:
+      - echo "Determining system architecture..."
+      - ARCH=amd64
+      - PLATFORM=$(uname -s)_$ARCH
+      - curl -sLO "https://github.com/eksctl-io/eksctl/releases/latest/download/eksctl_$PLATFORM.tar.gz"
+      - curl -sL "https://github.com/eksctl-io/eksctl/releases/latest/download/eksctl_checksums.txt" -o eksctl_checksums.txt
+      - grep $PLATFORM eksctl_checksums.txt | sha256sum --check
+      - tar -xzf eksctl_$PLATFORM.tar.gz -C /tmp && rm eksctl_$PLATFORM.tar.gz
+      - sudo mv /tmp/eksctl /usr/local/bin
+      - eksctl version
+      - echo "Installed the eksctl successfully"
+      - echo "Installing Helm package"
+      - curl -fsSL -o get_helm.sh https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3
+      - chmod 700 get_helm.sh
+      - ./get_helm.sh
+      - helm version
+      - echo "Installed the Helm successfully"
+  pre_build:
+    commands:
+      - AWS_ACCOUNT_ID=$(echo $CODEBUILD_BUILD_ARN | cut -f5 -d ':')
+      - echo "Updating the permissions on all the Repositories in Build Account"
+      - cd ./post-deployment/
+      - chmod +x ecr_permission.sh
+      - ./ecr_permission.sh
+  build:
+    commands:
+      - echo "Creating the temp access from the Destination role"
+      - STS_CREDENTIALS=$(aws sts assume-role --role-arn arn:aws:iam::$DESTINATION_AWS_ACCOUNT_ID:role/$DESTINATION_ACCOUNT_ROLE_NAME --role-session-name cross-account-workload-dev-cluster)
+      - export AWS_ACCESS_KEY_ID=$(echo $STS_CREDENTIALS | jq -r '.Credentials.AccessKeyId')
+      - export AWS_SECRET_ACCESS_KEY=$(echo $STS_CREDENTIALS | jq -r '.Credentials.SecretAccessKey')
+      - export AWS_SESSION_TOKEN=$(echo $STS_CREDENTIALS | jq -r '.Credentials.SessionToken')
+      - echo "Authentication complete."
+      - CLUSTER_NAME=$(aws eks list-clusters --query "clusters[?contains(@, '$CLUSTER_SEARCH_STRING')]" --output text)
+      - echo Pre Build phase.
+      - echo "Create a Policy to pull ECR image and attach to existing role"
+      - chmod +x iam_policy_attch.sh
+      - ./iam_policy_attch.sh
+      - echo "Executing Shell Scripts to access the Cluster from ec2 instance"
+      - chmod +x eks_cluster_access.sh
+      - ./eks_cluster_access.sh
+      - cd ./loadbalancer
+      - chmod +x aws_lb_controller.sh
+      - ./aws_lb_controller.sh
+  post_build:
+    commands:
+      - echo "Build completed!"

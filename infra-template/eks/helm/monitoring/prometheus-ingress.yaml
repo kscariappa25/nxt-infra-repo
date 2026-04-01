@@ -1,0 +1,29 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  annotations:
+    alb.ingress.kubernetes.io/backend-protocol: HTTP
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80}, {"HTTPS":443}]'
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    kubernetes.io/ingress.class: alb
+    alb.ingress.kubernetes.io/load-balancer-name: prometheus
+    alb.ingress.kubernetes.io/group.name: prometheus
+  name: prometheus
+  namespace: monitoring
+spec:
+  ingressClassName: alb
+  rules:
+    - host: prometheus.monitoring.build.nge-hosting-nrp.nextgenaws.net
+      http:
+        paths:
+          - backend:
+              service:
+                name: prometheus-server
+                port:
+                  number: 80
+            path: /
+            pathType: Prefix
+  tls:
+    - hosts:
+        - prometheus.monitoring.build.nge-hosting-nrp.nextgenaws.net

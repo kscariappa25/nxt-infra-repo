@@ -1,0 +1,35 @@
+version: 0.2
+
+env:
+  parameter-store:
+    INFRA_BACKEND_BUCKET: "BACKEND_BUCKET"
+    INFRA_ARTIFACTS_DYNAMODB_TABLE: "DYNAMODB_TABLE"
+    EKS_CLUSTER_NAME: "EKS_CLUSTER_NAME"
+
+phases:
+  install:
+    commands:
+      - wget -O - https://apt.releases.hashicorp.com/gpg | gpg --dearmor -o /usr/share/keyrings/hashicorp-archive-keyring.gpg
+      - echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/hashicorp-archive-keyring.gpg] https://apt.releases.hashicorp.com $(lsb_release -cs) main" | tee /etc/apt/sources.list.d/hashicorp.list
+      - apt update && apt install terraform
+    finally:
+      - terraform --version
+  pre_build:
+    commands:
+      - echo Pre Build phase. Setting up terraform environment..
+      - cd ./terraform/integration
+      - echo Terraform Backend Configuration - bucket:$INFRA_BACKEND_BUCKET, key:infra/terraform/$PROJECT_NAME/state/core.tfstate, region:$AWS_REGION, dynamodb_table:$INFRA_ARTIFACTS_DYNAMODB_TABLE
+      - terraform init -backend-config bucket=$INFRA_BACKEND_BUCKET -backend-config key="infra/terraform/$PROJECT_NAME/state/core.tfstate" -backend-config region=$AWS_REGION -backend-config dynamodb_table=$INFRA_ARTIFACTS_DYNAMODB_TABLE
+    finally:
+      - echo Pre Build stage execution complete
+  build:
+    commands:
+      - echo Implementing terraform changes for project - $PROJECT_NAME.
+      - AWS_ACCOUNT_ID=$(echo $CODEBUILD_BUILD_ARN | cut -f5 -d ':')
+      - echo aws_account_id=$AWS_ACCOUNT_ID, region=$AWS_REGION, project_name=$PROJECT_NAME, codecommit_app_repo_default_branch=$BRANCH_NAME
+      - terraform $TERRAFORM_ACTION -auto-approve -var="project_name=$PROJECT_NAME" -var="codecommit_app_repo_default_branch=$BRANCH_NAME"
+    finally:
+      - echo Build step completed.
+  post_build:
+    commands:
+      - echo Entered the post_build phase...

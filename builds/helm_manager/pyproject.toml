@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools >= 61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "helm-manager"
+description = "Manages HELM charts"
+version = "1.0.0"
+dependencies = [
+  "click",
+  "pyyaml"
+]
+requires-python = ">= 3.10"

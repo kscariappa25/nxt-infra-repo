@@ -1,0 +1,45 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Distribution / packaging
+build/
+develop-eggs/
+dist/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+.env
+.venv
+env/
+venv/
+
+# Jupyter Notebook
+.ipynb_checkpoints
+
+# mypy
+.mypy_cache/
+
+# VS Code
+.vscode
+
+# IDE
+.idea/
+
+# Terraform
+**/.terraform/*
+.terraform/*
+.terraform.lock.hcl
+*.auto.tfvars
+*.tfvars
+*.tfoverride
+.envrc
+.terraformrc
+terraform.rc
+
+# Custom setup scripts
+init_app.sh
+init_ecr.sh
